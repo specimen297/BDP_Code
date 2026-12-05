@@ -362,8 +362,21 @@ end
 [x, V_1, M_1] = envelope(loads_case_2);
 [x, V_2, M_2] = envelope(loads_case_1);
 
-%plot shear envelopes
+%plot shear envelopes for load case 1
 figure(1)
+tiledlayout(2,1)
+nexttile
+plot(x, V_1, "r")
+legend("MAX SHEAR FOR LOAD CASE 1");
+xlim([0,L])
+hold off
+nexttile
+plot(x, M_1, "g")
+legend("MAX BENDING MOMENT FOR LOAD CASE 1");
+xlim([0,L])
+
+%plot shear envelopes for load case 2
+figure(2)
 tiledlayout(2,1)
 nexttile
 plot(x, V_2, "r")
@@ -396,7 +409,7 @@ design_info = dictionary(keys, vals);
 
 %finding best designs
 disp("best of each design")
-figure(2)
+figure(3)
 tiledlayout(3, 1)
 nexttile
 best_d0 = iterate_d0(V,M)
