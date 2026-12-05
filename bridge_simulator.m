@@ -96,7 +96,8 @@ function [y_bar, I, Q, area, cases] = geom_d0(top_layers, top_width, total_heigh
     %overshooting with b a little bit but better safe than sorry.
     cases = [mat_thick * top_layers, dist_btw_webs; mat_thick * top_layers, (top_width - dist_btw_webs)/2; mat_thick, (total_height - (top_layers + 1) * mat_thick) - y_bar];
     end
-    function [y_bar, I, Q, area, cases] = geom_ibeam(top_layers, top_width, total_height, glue_tab_width, btm_width, web_layers)
+
+function [y_bar, I, Q, area, cases] = geom_ibeam(top_layers, top_width, total_height, glue_tab_width, btm_width, web_layers)
     global mat_thick;
     top_t = top_layers * mat_thick;
     web_t = web_layers * mat_thick;
