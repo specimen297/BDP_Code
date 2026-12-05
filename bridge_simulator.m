@@ -4,7 +4,7 @@ L = 1250;
 global span;
 span = 1200;
 global support_L;
-support_L = (L - 1200)/2
+support_L = (L - 1200)/2;
 global l_locom;
 l_locom = 960;
 global wheels_on_the_locom;
@@ -17,8 +17,9 @@ global load_case_2_increases;
 load_case_2_increases = [1.1, 1, 1.39];
 global area_mat;
 area_mat = 813 * 1016;
+%area reserved for reinforcing splice, leftover in case we mess up, etc. 
 global area_reinforcemnets;
-area_reinforcemnets = 200 * 50 * 4
+area_reinforcemnets = 200 * 50 * 4;
 %distance between webs = distance between wheels on locomotive
 global dist_btw_webs;
 dist_btw_webs = 75;
@@ -90,10 +91,11 @@ function [y_bar, I, Q, area, cases] = geom_d0(top_layers, top_width, total_heigh
         (2 * glue_tab_width *mat_thick^3)/12+A4 * (y4- y_bar)^2;
     h_above = total_height - top_t - y_bar;
     Q = A3 * (y3 - y_bar) + A4 * (y4-y_bar) + mat_thick * h_above^2;
-    %cases are case 1 = bottom, case 2 = top to the right ocases = f the webs, case
+    %cases are case 1 = bottom, case 2 = top to the right of the webs, case
     %3 = webs
     %cases = [case 1, case 2, case 3] = [[t, b], [t,b], [t,b]].
     %overshooting with b a little bit but better safe than sorry.
+    
     cases = [mat_thick * top_layers, dist_btw_webs; mat_thick * top_layers, (top_width - dist_btw_webs)/2; mat_thick, (total_height - (top_layers + 1) * mat_thick) - y_bar];
     end
 
@@ -323,9 +325,13 @@ function[fos_min, mode, fos_values] = find_fos_with_v_b(v_max, b_max, design)
     %buckling case 4
     %diaphragams will be placed at each support and at ends, then there
     %will be 1-3 more which will be evenly spaced out through the length of
-    %the bridge
-    max_dist_diaphragams = 1200/(design{"num_diaphragams"}-3);
-    buckling_4 = (5 * pi^2 * matboard("E"))/(12 * (1-matboard("mew")^2)) * ((web_width/design{"web_height"} )^2 + (web_width/max_dist_diaphragams)^2);
+    %the bridge. there may also be less, so do safety check
+    if design{"num_diaphragams"} > 3
+        max_dist_diaphragams = 1200/(design{"num_diaphragams"}-3);
+        buckling_4 = (5 * pi^2 * matboard("E"))/(12 * (1-matboard("mew")^2)) * ((web_width/design{"web_height"} )^2 + (web_width/max_dist_diaphragams)^2);
+    else
+        buckling_4 = (5 * pi^2 * matboard("E"))/(12 * (1-matboard("mew")^2)) * ((web_width/design{"web_height"} )^2);
+    end
     fos_values = dictionary(...
         ["tension", "compression", "shear", "glue shear", "plate buckling", "shear buckling"], ...
         [matboard("tensile") / ten_stress, ...
@@ -351,24 +357,58 @@ function  [] =  rep_fos(v_env, b_env, design)
     plot(0:1:L-1,  foses,  "r")
 end
 
-[y_bar, I, Q, area, cases] = geom_d0(1, 100, 76.27, 5)
-[x, V, M] = envelope(loads_case_2);
+
+%get shear envelopes
+[x, V_1, M_1] = envelope(loads_case_2);
+[x, V_2, M_2] = envelope(loads_case_1);
+
+%plot shear envelopes
 figure(1)
 tiledlayout(2,1)
 nexttile
-plot(x, V, "r")
+plot(x, V_2, "r")
+legend("MAX SHEAR FOR LOAD CASE 2");
 xlim([0,L])
 hold off
 nexttile
-plot(x, M, "g")
+plot(x, M_2, "g")
+legend("MAX BENDING MOMENT FOR LOAD CASE 2");
 xlim([0,L])
 
+%testing design 0 calculations
+disp("testing design 0 from handout")
+top_layers = 1;
+top_width = 100;
+total_height = 76.27;
+glue_tab_width = 5;
+glue_joints = [2 * glue_tab_width, (top_width * top_layers * mat_thick) * (total_height - y_bar - top_layers * mat_thick/2)];
+
+[y_bar, I, Q, area, cases] = geom_d0(top_layers, top_width, total_height, glue_tab_width)
+keys = ["type", "y_bar", "I", "Q", "cross_sectional_area", "num_diaphragams", "top_width", ...
+    "bottom_width", "total_height", "web_height", "glue joints", ...
+    "cases", "area_used"];
+vals = {"d0", y_bar, I, Q, area, 0, top_width, ...
+    dist_btw_webs, total_height, total_height - (top_layers + 1) * mat_thick, ...
+    glue_joints, cases, "n/a"};
+design_info = dictionary(keys, vals);
+[fos_min, mode, fos_values] = find_fos_with_v_b(max(V_1), max(M_1), design_info)
+
+
+%finding best designs
+disp("best of each design")
 figure(2)
 tiledlayout(3, 1)
 nexttile
 best_d0 = iterate_d0(V,M)
+disp("fos values")
+disp(best_d0{"fos_values"})
 nexttile
 best_I_beam = iterate_ibeam(V,M)
+disp("glue joints")
 disp(best_I_beam{"glue joints"})
+disp("fos values")
+disp(best_d0{"fos_values"})
 nexttile
 best_pi_beam = iterate_pi(V,M)
+disp("fos values")
+disp(best_d0{"fos_values"})
