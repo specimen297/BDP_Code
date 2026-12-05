@@ -187,7 +187,7 @@ function [best] = iterate_d0(V, B)
     %once we have the best design, represent it graphically
     rep_fos(V, B, design_info)
     hold on
-    legend("DESIGN 0!! FUCKYEAHHHHHH");
+    legend("Design 0");
 end
 
 function [best] = iterate_ibeam(V, B)
