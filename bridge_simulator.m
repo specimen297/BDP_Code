@@ -185,7 +185,7 @@ function [best] = iterate_d0(V, B)
         end
     end
     %once we have the best design, represent it graphically
-    rep_fos(V, B, design_info)
+    rep_fos(V, B, best)
     hold on
     title("Max Min FOS of Design 0 Box Girder Along Bridge")
     xlabel("Position along bridge [mm]")
@@ -237,7 +237,7 @@ function [best] = iterate_ibeam(V, B)
         end
     end
     %once we have the best design, represent it graphically
-    rep_fos(V, B, design_info)
+    rep_fos(V, B, best)
     hold on
     title("Max Min FOS of I Beam Along Bridge")
     xlabel("Position along bridge [mm]")
@@ -286,12 +286,12 @@ function [best] = iterate_pi(V, B)
     end
 
     %once we have the best design, represent it graphically
-    rep_fos(V, B, design_info)
+    rep_fos(V, B, best)
     hold on
     title("Max Min FOS of Pi Beam Along Bridge")
     xlabel("Position along bridge [mm]")
     ylabel("Minimum factor of safety [-]")
-    legend("Pi beam");
+    legend("pi beam");
 end
 
 %function to find the factor of safety using a given shear and bending force. Calculates the fos due to different kinds of failiures
@@ -368,8 +368,8 @@ end
 
 
 %get shear envelopes
-[x, V_1, M_1] = envelope(loads_case_2);
-[x, V_2, M_2] = envelope(loads_case_1);
+[x, V_1, M_1] = envelope(loads_case_1);
+[x, V_2, M_2] = envelope(loads_case_2);
 
 %plot shear envelopes for load case 1
 figure(1)
@@ -379,6 +379,8 @@ plot(x, V_1, "r")
 title("Load Case 1 - Shear Force Envelope")
 xlabel("Position along bridge [mm]")
 ylabel("Shear force [N]")
+
+legend("MAX SHEAR FOR LOAD CASE 1");
 xlim([0,L])
 hold off
 nexttile
@@ -394,10 +396,10 @@ figure(2)
 tiledlayout(2,1)
 nexttile
 plot(x, V_2, "r")
+legend("MAX SHEAR FOR LOAD CASE 2");
 title("Load Case 2 - Shear Force Envelope")
 xlabel("Position along bridge [mm]")
 ylabel("Shear force [N]")
-xlim([0,L])
 xlim([0,L])
 hold off
 nexttile
@@ -405,6 +407,7 @@ plot(x, M_2, "g")
 title("Load Case 2 - Bending Moment Envelope")
 xlabel("Position along bridge [mm]")
 ylabel("Bending moment [N mm]")
+legend("MAX BENDING MOMENT FOR LOAD CASE 2");
 xlim([0,L])
 
 %testing design 0 calculations
@@ -413,6 +416,8 @@ top_layers = 1;
 top_width = 100;
 total_height = 76.27;
 glue_tab_width = 5;
+
+
 [y_bar, I, Q, area, cases] = geom_d0(top_layers, top_width, total_height, glue_tab_width)
 glue_joints = [2 * glue_tab_width, (top_width * top_layers * mat_thick) * (total_height - y_bar - top_layers * mat_thick/2)];
 keys = ["type", "y_bar", "I", "Q", "cross_sectional_area", "num_diaphragams", "top_width", ...
@@ -421,15 +426,9 @@ keys = ["type", "y_bar", "I", "Q", "cross_sectional_area", "num_diaphragams", "t
 vals = {"d0", y_bar, I, Q, area, 0, top_width, ...
     dist_btw_webs, total_height, total_height - (top_layers + 1) * mat_thick, ...
     glue_joints, cases, "n/a"};
-original_d0 = dictionary(keys, vals);
-[fos_min, mode, fos_values] = find_fos_with_v_b(max(V_1), max(M_1), original_d0)
-%represent design 0 foses
-figure(4)
-rep_fos(V_1, M_1, original_d0)
-title("Max Min FOS of Original Design 0 Beam Along Bridge")
-xlabel("Position along bridge [mm]")
-ylabel("Minimum factor of safety [-]")
-legend("Original Design 0 ");
+design_info = dictionary(keys, vals);
+[fos_min, mode, fos_values] = find_fos_with_v_b(max(V_1), max(M_1), design_info)
+
 
 %finding best designs
 disp("best of each design")
@@ -444,8 +443,47 @@ best_I_beam = iterate_ibeam(V_2,M_2)
 disp("glue joints")
 disp(best_I_beam{"glue joints"})
 disp("fos values")
-disp(best_d0{"fos_values"})
+disp(best_I_beam{"fos_values"})
 nexttile
 best_pi_beam = iterate_pi(V_2,M_2)
 disp("fos values")
-disp(best_d0{"fos_values"})
+disp(best_pi_beam{"fos_values"})
+
+%Comparing to Original Design 0 Cross-Section From Deliverable 1
+% ORIGINAL DESIGN 0 properties from Deliverable 1
+I = 418000;       
+y_bar = 41.4;     
+
+total_height = 76.27;
+web_height = 73.73;
+
+% Calculated from the same geometry using y_bar = 41.4.
+
+Q = 6200.2797;        
+Qglue = 4347.845;     
+% Plate buckling dimensions: [thickness, unsupported width]
+cases = [1.27, 77.46; ...  
+    1.27, 10; ...     
+    1.27, 33.6];      
+
+% Store the fixed original design
+original_d0 = dictionary( ...
+    ["type", "y_bar", "I", "Q", "total_height", ...
+    "web_height", "glue joints", "cases", ...
+    "num_diaphragams", "diaphragm_spacing"], ...
+    {"d0", y_bar, I, Q, total_height, ...
+    web_height, [10, Qglue], cases, 4, 400});
+
+% Overall FOS using the moving Load Case 1 envelopes
+[fos_min, mode, fos_values] = find_fos_with_v_b( ...
+    max(abs(V_1)), max(M_1), original_d0);
+
+figure(4)
+rep_fos(V_1, M_1, original_d0)
+title("Max Min FOS of Original Design 0 Beam Along Bridge")
+xlabel("Position along bridge [mm]")
+ylabel("Minimum factor of safety [-]")
+legend("Original Design 0 ");
+disp(fos_values)
+disp(fos_min)
+disp(mode)
